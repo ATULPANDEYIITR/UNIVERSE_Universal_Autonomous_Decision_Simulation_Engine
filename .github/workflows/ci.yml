@@ -35,8 +35,24 @@ jobs:
         run: python -m compileall -q src tests main.py
       - name: Run unit, CLI, and HTTP API tests
         run: python -m unittest discover -s tests -v
-      - name: Verify installed command
-        run: universe run --iterations 100 --seed 42 --format json > /tmp/universe-smoke.json
+      - name: Verify installed command and scenario
+        run: |
+          universe --version
+          universe validate examples/decision_scenario.json
+          universe run --iterations 100 --seed 42 --format json > /tmp/universe-smoke.json
+
+  frontend:
+    name: Dashboard JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate dashboard JavaScript syntax
+        run: node --check src/universe_engine/web/app.js
 
   native:
     name: C++17 / CMake
@@ -63,7 +79,7 @@ jobs:
         run: docker build --tag universe-ci .
       - name: Start container
         run: docker run --detach --rm --name universe-ci --publish 127.0.0.1:18000:8000 universe-ci
-      - name: Check dashboard and health endpoint
+      - name: Check dashboard, health, and scenario validation
         run: |
           for attempt in $(seq 1 20); do
             if curl --fail --silent http://127.0.0.1:18000/api/health > /tmp/health.json; then
@@ -72,7 +88,11 @@ jobs:
             sleep 1
           done
           grep -q '"status": "ok"' /tmp/health.json
-          curl --fail --silent http://127.0.0.1:18000/ | grep -q 'UNIVERSE'
+          curl --fail --silent http://127.0.0.1:18000/ | grep -q 'CVAR'
+          curl --fail --silent -X POST http://127.0.0.1:18000/api/validate \
+            -H 'Content-Type: application/json' \
+            -d '{"scenario":{"name":"CI scenario","alternatives":[{"id":"a","name":"A","expected_value":1},{"id":"b","name":"B","expected_value":2}],"agents":[{"id":"cvar","name":"CVaR","strategy":"cvar_robust"}]}}' \
+            | grep -q '"valid": true'
       - name: Stop container
         if: always()
         run: docker stop universe-ci || true

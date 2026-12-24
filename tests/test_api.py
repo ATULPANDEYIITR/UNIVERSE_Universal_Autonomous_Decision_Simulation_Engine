@@ -43,6 +43,17 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn("UNIVERSE", response.read().decode("utf-8"))
 
+    def test_dashboard_serves_advanced_assets(self):
+        expected = {
+            "/assets/app.js": "api/validate",
+            "/assets/styles.css": ".scenario-toolbar",
+            "/favicon.svg": "<svg",
+        }
+        for route, marker in expected.items():
+            with self.subTest(route=route), urlopen(f"{self.base_url}{route}", timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(marker, response.read().decode("utf-8"))
+
     def test_valid_simulation_request_includes_tail_metrics(self):
         payload = {
             "scenario": {
