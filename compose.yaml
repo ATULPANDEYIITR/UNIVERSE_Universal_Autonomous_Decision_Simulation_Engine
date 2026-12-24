@@ -1,0 +1,21 @@
+services:
+  universe:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: universe-decision-simulation-engine:local
+    ports:
+      - "127.0.0.1:${UNIVERSE_PORT:-8000}:8000"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: /app/src
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
