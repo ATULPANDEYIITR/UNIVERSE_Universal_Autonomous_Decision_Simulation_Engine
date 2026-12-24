@@ -2,42 +2,38 @@
 
 ## Product definition
 
-UNIVERSE is a reproducible decision-policy simulation engine. Users define uncertain alternatives and decision agents, run Monte Carlo trials, and compare reward, regret, outcome variability, optimal-decision rate, and confidence intervals. Python powers the configurable engine, CLI, and local dashboard. A standalone C++17 executable benchmarks the bundled reference policy family.
+UNIVERSE is a reproducible decision-policy simulation workbench. Users define uncertain alternatives, choose probability distributions and decision agents, run seeded Monte Carlo trials, and compare expected performance with downside risk. Python is the configurable reference engine, CLI, API, and dashboard. C++17 is a separate normal-distribution benchmark.
 
 ## Definition of done
 
-- [x] Preserve the original repository state before changing the default branch.
-- [x] Validate scenario structure, identifiers, numeric ranges, strategy names, and workload limits.
-- [x] Implement seeded Monte Carlo simulation with shared trial outcomes and isolated policy random streams.
-- [x] Report reward, regret, volatility, optimal-decision rate, confidence intervals, decision counts, and ranking.
-- [x] Provide CLI commands to run, validate, and serve scenarios.
-- [x] Provide an editable responsive dashboard and JSON export.
-- [x] Provide a native C++17 benchmark with strict compiler warnings and reproducibility tests.
-- [x] Add model, engine, CLI, HTTP API, and native test coverage.
-- [x] Add CI for Python 3.10–3.13, native builds, and container health checks.
-- [x] Add a non-root container image and restricted local Compose defaults.
-- [x] Document setup, usage, scenario schema, policies, metrics, architecture, security, deployment, and troubleshooting.
-- [x] Add changelog, environment example, ignore rules, and progress log.
-- [x] Publish validated logical commits directly to the unprotected default branch.
-- [ ] Confirm hosted CI completion for the final default-branch commit.
-- [ ] Verify a fresh clone using native Git transport.
-- [ ] Create backup and release tags.
-- [ ] Deploy to a public host (no configured destination or credentials).
+- [x] Preserve the original repository state before the first implementation.
+- [x] Validate scenario structure, identifiers, numeric ranges, strategies, distributions, and workload limits.
+- [x] Implement seeded Monte Carlo simulation with shared trial outcomes and independent policy RNG streams.
+- [x] Add normal, uniform, triangular, and lognormal outcome models with matching arithmetic moments.
+- [x] Add CVaR-robust selection using analytical lower 5% expected shortfall.
+- [x] Report quantiles, empirical expected shortfall, loss probability, downside deviation, Sortino, reward, regret, and confidence intervals.
+- [x] Add scenario validation API, dashboard JSON import/export, and results export.
+- [x] Extend Python and C++ benchmark support.
+- [x] Add automated tests and CI for Python 3.10–3.13, C++17, and Docker health checks.
+- [x] Update version, sample scenarios, changelog, progress, architecture, security, and operations guides.
+- [x] Preserve backward compatibility for v1.0 scenario files.
 
-## Prioritized milestones
+## Advanced roadmap
 
-1. Core correctness: domain models, bounded inputs, reproducible simulation, and metrics.
-2. Operator experience: CLI, browser dashboard, and exportable results.
-3. Native benchmark: C++17 reference executable and CTest.
-4. Assurance: adversarial input, API, CLI, and compiler tests; CI.
-5. Operations: container image, safe local Compose defaults, documentation, changelog, and progress.
-6. Remote completion: hosted CI, fresh-clone verification, tags, and optional hosting.
+1. **Distribution modelling:** complete the four distribution parameterizations and moment tests.
+2. **Tail-risk intelligence:** implement empirical ES and the analytical CVaR-robust policy with a configurable loss threshold.
+3. **Scenario lifecycle:** validate imported files server-side and export normalized scenarios.
+4. **Operator experience:** expose distributions, thresholds, and tail metrics in the dashboard and CLI.
+5. **Verification:** test statistical moments, edge cases, APIs, UI syntax, native compilation, and container startup.
+6. **Next research milestone:** consider correlated alternatives, parameter fitting, sensitivity sweeps, and adaptive policies only after defining data contracts and validation methodology.
 
 ## Engineering decisions
 
 - Use the Python standard library at runtime to limit dependency and supply-chain exposure.
-- Python is the configurable reference implementation. The native executable is a separate benchmark; random-number generators differ, so fixed seeds do not imply bitwise cross-language parity.
-- Share each sampled trial outcome vector across agents. Give random policies independent deterministic streams.
-- Bind HTTP to loopback by default, omit CORS, bound request bodies, and serve a fixed asset allowlist.
-- Do not claim live deployment without a configured host, valid credentials, and a verified health URL.
-- Preserve the repository's existing license state; no license was declared or changed.
+- Use arithmetic mean and standard deviation for all distribution inputs to keep scenarios comparable.
+- Treat alternatives as independent in v1.1. Correlation is an explicit future extension, not silently assumed to exist.
+- Use common random numbers across agents and independent deterministic random streams for random agents.
+- Calculate empirical CVaR from realized agent rewards; use analytical distribution-level ES for the CVaR-robust policy score.
+- Do not label normal-approximation confidence intervals as exact or Sortino ratios as annualized.
+- Preserve the existing repository license state; no license was declared or changed.
+- Keep the local API loopback-first and do not claim public hosting without a configured deployment destination.

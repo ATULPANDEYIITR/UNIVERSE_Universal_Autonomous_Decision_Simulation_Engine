@@ -7,13 +7,21 @@ The dashboard and API are designed for local or trusted-network use. The default
 ## Input and response safeguards
 
 - Request bodies are capped at 1 MiB.
-- Scenario identifiers, strings, numbers, strategies, list sizes, iterations, seeds, and total simulation work are validated.
+- Scenario identifiers, strings, numbers, distributions, strategies, list sizes, iterations, seeds, and total simulation work are validated.
 - Unknown fields and duplicate IDs are rejected.
+- The scenario import UI rejects files larger than 1 MiB and asks the server to validate the parsed JSON before replacing current editor state.
 - Static files are selected from a fixed allowlist; request paths cannot access arbitrary filesystem locations.
 - CORS is not enabled.
 - Responses set X-Content-Type-Options, X-Frame-Options, a restrictive Content Security Policy, and a referrer policy.
 - Unexpected exceptions are logged locally; tracebacks are not sent to clients.
 - The container runs as a non-root UID with a read-only root filesystem, dropped Linux capabilities, and no-new-privileges.
+
+## Numerical boundaries
+
+- Non-finite numbers and booleans used as numbers are rejected.
+- Lognormal inputs require positive arithmetic mean and a bounded coefficient of variation.
+- Workloads are limited to 5,000,000 agent × alternative × iteration units.
+- The engine retains reward observations to calculate exact empirical tail metrics; the workload cap limits the size of those arrays.
 
 ## Secrets and dependencies
 

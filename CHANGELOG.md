@@ -2,6 +2,28 @@
 
 All notable project changes are documented here.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- Normal, uniform, symmetric triangular, and lognormal sampling using arithmetic mean and standard deviation inputs.
+- CVaR-robust decision policy with analytical lower 5% expected-shortfall scoring.
+- Empirical median, P05, P95, CVaR/expected shortfall, loss probability, downside deviation, and Sortino metrics.
+- Configurable scenario loss threshold and richer result assumptions.
+- Scenario JSON validation endpoint, validated dashboard import, and scenario export.
+- Dashboard distribution selectors, loss-threshold control, and tail-risk comparison.
+- Fractional-boundary weighting for empirical expected shortfall.
+- CLI version output and advanced report columns.
+- Expanded distribution, tail-risk, policy, serialization, and API tests.
+
+### Changed
+- Package and service version advanced to 1.1.0.
+- Native C++ benchmark includes a normal-distribution CVaR-robust policy.
+- Documentation describes distribution parameterization, metric interpretation, and model limitations.
+
+### Compatibility
+- Existing scenario files remain valid. Missing distribution defaults to normal and missing loss_threshold defaults to zero.
+- Existing result fields remain available; new assumptions and risk metrics are additive.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added
