@@ -1,0 +1,17 @@
+{
+  "name": "Strategic Portfolio Allocation",
+  "description": "Compare decision policies across uncertain investment alternatives. Values are illustrative units, not forecasts.",
+  "alternatives": [
+    {"id": "stability", "name": "Capital preservation", "expected_value": 5.2, "volatility": 1.1},
+    {"id": "balanced", "name": "Balanced growth", "expected_value": 8.4, "volatility": 3.0},
+    {"id": "growth", "name": "High-growth strategy", "expected_value": 11.2, "volatility": 6.8},
+    {"id": "innovation", "name": "Frontier opportunity", "expected_value": 12.1, "volatility": 10.5}
+  ],
+  "agents": [
+    {"id": "expected", "name": "Expected-value analyst", "strategy": "expected_value", "risk_factor": 1.0},
+    {"id": "cautious", "name": "Risk-controlled planner", "strategy": "risk_averse", "risk_factor": 1.0},
+    {"id": "opportunity", "name": "Opportunity seeker", "strategy": "risk_seeking", "risk_factor": 0.55},
+    {"id": "robust", "name": "Downside-aware planner", "strategy": "lower_confidence", "risk_factor": 1.0},
+    {"id": "random", "name": "Random benchmark", "strategy": "random", "risk_factor": 0.0}
+  ]
+}

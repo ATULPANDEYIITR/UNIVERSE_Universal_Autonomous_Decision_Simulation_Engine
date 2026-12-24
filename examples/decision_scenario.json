@@ -1,0 +1,16 @@
+{
+  "name": "Regional Energy Mix",
+  "description": "An example policy comparison across uncertain energy investment options.",
+  "alternatives": [
+    {"id": "solar", "name": "Solar expansion", "expected_value": 72, "volatility": 12},
+    {"id": "wind", "name": "Wind capacity", "expected_value": 78, "volatility": 18},
+    {"id": "storage", "name": "Grid-scale storage", "expected_value": 68, "volatility": 8},
+    {"id": "hybrid", "name": "Hybrid portfolio", "expected_value": 84, "volatility": 14}
+  ],
+  "agents": [
+    {"id": "planner", "name": "Long-horizon planner", "strategy": "expected_value", "risk_factor": 1},
+    {"id": "conservative", "name": "Resilience-first planner", "strategy": "risk_averse", "risk_factor": 1.2},
+    {"id": "explorer", "name": "Growth-oriented planner", "strategy": "risk_seeking", "risk_factor": 0.8},
+    {"id": "robust", "name": "Downside protection", "strategy": "lower_confidence", "risk_factor": 1}
+  ]
+}

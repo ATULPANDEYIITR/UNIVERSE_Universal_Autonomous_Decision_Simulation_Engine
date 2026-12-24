@@ -1,10 +1,11 @@
-"""
-UNIVERSE_Universal_Autonomous_Decision_Simulation_Engine
-"""
+"""Compatibility entry point; the maintained application lives in src/."""
 
-def main():
-    print("Project initialized successfully.")
+from pathlib import Path
+import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from universe_engine.cli import main  # noqa: E402
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
