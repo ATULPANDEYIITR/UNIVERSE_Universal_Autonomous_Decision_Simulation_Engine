@@ -232,8 +232,13 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(summary.percentile_95, 12)
 
     def test_tail_metrics_report_zero_loss_probability_and_no_sortino_when_no_downside(self):
-        result = run_simulation(self.scenario, iterations=25, seed=4)
-        summary = next(item for item in result.agents if item.agent_id == "neutral")
+        payload = scenario_payload()
+        payload["alternatives"] = [
+            {"id": "a", "name": "A", "expected_value": 10, "volatility": 0},
+            {"id": "b", "name": "B", "expected_value": 20, "volatility": 0},
+        ]
+        payload["agents"] = [{"id": "agent", "name": "Agent", "strategy": "expected_value"}]
+        summary = run_simulation(Scenario.from_dict(payload), iterations=25, seed=4).agents[0]
         self.assertEqual(summary.loss_probability, 0)
         self.assertIsNone(summary.sortino_ratio)
 
