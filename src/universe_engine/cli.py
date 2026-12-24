@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from . import __version__
 from .api import serve
 from .engine import run_simulation
 from .models import Scenario, ScenarioValidationError
@@ -19,6 +20,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="universe",
         description="Reproducible Monte Carlo simulation for autonomous decision policies.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser("run", help="run a decision-policy simulation")
@@ -57,14 +59,14 @@ def _format_table(result: dict[str, object]) -> str:
         f"Iterations: {result['iterations']:,}  |  Seed: {result['seed']}",
         f"Average oracle reward: {result['average_oracle_reward']:.3f}",
         "",
-        f"{'Agent':<27} {'Strategy':<18} {'Mean reward':>13} {'Avg regret':>12} {'Optimal':>10}",
-        "-" * 84,
+        f"{'Agent':<25} {'Strategy':<16} {'Mean':>10} {'CVaR 5%':>10} {'Loss':>8} {'Regret':>10}",
+        "-" * 86,
     ]
     for agent in agents:
         lines.append(
-            f"{agent['agent_name'][:26]:<27} {agent['strategy']:<18} "
-            f"{agent['average_reward']:>13.3f} {agent['average_regret']:>12.3f} "
-            f"{agent['optimal_decision_rate'] * 100:>9.1f}%"
+            f"{agent['agent_name'][:24]:<25} {agent['strategy']:<16} "
+            f"{agent['average_reward']:>10.3f} {agent['expected_shortfall_05']:>10.3f} "
+            f"{agent['loss_probability'] * 100:>7.1f}% {agent['average_regret']:>10.3f}"
         )
     return "\n".join(lines)
 

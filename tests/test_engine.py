@@ -1,13 +1,17 @@
+import random
+import statistics
 import unittest
 
 from universe_engine import Scenario, ScenarioValidationError, run_simulation
-from universe_engine.models import validate_workload
+from universe_engine.engine import _lower_tail_expected_reward, _sample_outcome
+from universe_engine.models import Alternative, validate_workload
 
 
 def scenario_payload():
     return {
         "name": "Policy selection",
         "description": "A compact test scenario.",
+        "loss_threshold": 0,
         "alternatives": [
             {"id": "safe", "name": "Safe option", "expected_value": 10, "volatility": 0},
             {"id": "risky", "name": "Risky option", "expected_value": 13, "volatility": 10},
@@ -27,6 +31,8 @@ class ScenarioModelTests(unittest.TestCase):
         self.assertEqual(scenario.name, "Policy selection")
         self.assertEqual(len(scenario.alternatives), 2)
         self.assertEqual(len(scenario.agents), 4)
+        self.assertEqual(scenario.alternatives[0].distribution, "normal")
+        self.assertEqual(scenario.loss_threshold, 0)
 
     def test_duplicate_ids_are_rejected(self):
         payload = scenario_payload()
@@ -64,6 +70,32 @@ class ScenarioModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ScenarioValidationError, "between 2"):
             Scenario.from_dict(payload)
 
+    def test_unsupported_distribution_is_rejected(self):
+        payload = scenario_payload()
+        payload["alternatives"][0]["distribution"] = "exponential"
+        with self.assertRaisesRegex(ScenarioValidationError, "distribution"):
+            Scenario.from_dict(payload)
+
+    def test_lognormal_requires_positive_mean(self):
+        payload = scenario_payload()
+        payload["alternatives"][0].update(expected_value=0, distribution="lognormal")
+        with self.assertRaisesRegex(ScenarioValidationError, "greater than zero"):
+            Scenario.from_dict(payload)
+
+    def test_log_normal_coefficient_of_variation_is_bounded(self):
+        payload = scenario_payload()
+        payload["alternatives"][0].update(
+            expected_value=0.001, volatility=100, distribution="lognormal"
+        )
+        with self.assertRaisesRegex(ScenarioValidationError, "must not exceed 1000"):
+            Scenario.from_dict(payload)
+
+    def test_loss_threshold_is_validated(self):
+        payload = scenario_payload()
+        payload["loss_threshold"] = float("inf")
+        with self.assertRaisesRegex(ScenarioValidationError, "finite"):
+            Scenario.from_dict(payload)
+
 
 class SimulationTests(unittest.TestCase):
     def setUp(self):
@@ -89,10 +121,8 @@ class SimulationTests(unittest.TestCase):
 
     def test_zero_volatility_is_exact(self):
         payload = scenario_payload()
-        payload["alternatives"][0]["expected_value"] = 8
-        payload["alternatives"][0]["volatility"] = 0
-        payload["alternatives"][1]["expected_value"] = 10
-        payload["alternatives"][1]["volatility"] = 0
+        payload["alternatives"][0].update(expected_value=8, volatility=0)
+        payload["alternatives"][1].update(expected_value=10, volatility=0)
         scenario = Scenario.from_dict(payload)
         result = run_simulation(scenario, iterations=20, seed=9)
         neutral = next(item for item in result.agents if item.agent_id == "neutral")
@@ -100,6 +130,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(neutral.reward_std_dev, 0)
         self.assertEqual(neutral.average_regret, 0)
         self.assertEqual(neutral.optimal_decision_rate, 1)
+        self.assertIsNone(neutral.sortino_ratio)
 
     def test_equal_best_outcomes_are_all_counted_as_optimal(self):
         payload = scenario_payload()
@@ -148,6 +179,81 @@ class SimulationTests(unittest.TestCase):
         rewards = [item.average_reward for item in result.agents]
         self.assertEqual(rewards, sorted(rewards, reverse=True))
         self.assertEqual(set(result.ranking), {"neutral", "cautious", "seeker", "robust"})
+
+    def test_all_four_distributions_preserve_mean_and_standard_deviation(self):
+        for distribution in ("normal", "uniform", "triangular", "lognormal"):
+            with self.subTest(distribution=distribution):
+                payload = scenario_payload()
+                payload["alternatives"][0].update(
+                    expected_value=20, volatility=4, distribution=distribution
+                )
+                alternative = Alternative.from_dict(payload["alternatives"][0], 0)
+                rng = random.Random(2026)
+                values = [_sample_outcome(alternative, rng) for _ in range(20_000)]
+                self.assertAlmostEqual(statistics.fmean(values), 20, delta=0.18)
+                self.assertAlmostEqual(statistics.pstdev(values), 4, delta=0.22)
+                if distribution == "lognormal":
+                    self.assertGreater(min(values), 0)
+
+    def test_cvar_robust_policy_prefers_lower_tail_protection(self):
+        payload = scenario_payload()
+        payload["alternatives"] = [
+            {"id": "stable", "name": "Stable", "expected_value": 10, "volatility": 1},
+            {"id": "volatile", "name": "Volatile", "expected_value": 10, "volatility": 5},
+        ]
+        payload["agents"] = [
+            {"id": "cvar", "name": "CVaR planner", "strategy": "cvar_robust", "risk_factor": 1}
+        ]
+        result = run_simulation(Scenario.from_dict(payload), iterations=250, seed=19)
+        self.assertEqual(result.agents[0].decisions, {"stable": 250, "volatile": 0})
+
+    def test_cvar_score_for_normal_distribution_matches_closed_form(self):
+        option = Alternative.from_dict(
+            {"id": "normal", "name": "Normal", "expected_value": 10, "volatility": 2},
+            0,
+        )
+        self.assertAlmostEqual(_lower_tail_expected_reward(option), 10 - 2 * 2.0627128, places=5)
+
+    def test_tail_metrics_and_loss_threshold_are_consistent(self):
+        payload = scenario_payload()
+        payload["loss_threshold"] = 12.5
+        payload["alternatives"] = [
+            {"id": "chosen", "name": "Chosen", "expected_value": 12, "volatility": 0},
+            {"id": "other", "name": "Other", "expected_value": 11, "volatility": 0},
+        ]
+        payload["agents"] = [{"id": "agent", "name": "Agent", "strategy": "expected_value"}]
+        summary = run_simulation(Scenario.from_dict(payload), iterations=20, seed=3).agents[0]
+        self.assertEqual(summary.loss_probability, 1)
+        self.assertEqual(summary.downside_deviation, 0.5)
+        self.assertEqual(summary.sortino_ratio, -1)
+        self.assertEqual(summary.expected_shortfall_05, 12)
+        self.assertEqual(summary.percentile_05, 12)
+        self.assertEqual(summary.median_reward, 12)
+        self.assertEqual(summary.percentile_95, 12)
+
+    def test_tail_metrics_report_zero_loss_probability_and_no_sortino_when_no_downside(self):
+        result = run_simulation(self.scenario, iterations=25, seed=4)
+        summary = next(item for item in result.agents if item.agent_id == "neutral")
+        self.assertEqual(summary.loss_probability, 0)
+        self.assertIsNone(summary.sortino_ratio)
+
+    def test_empirical_expected_shortfall_uses_worst_five_percent(self):
+        payload = scenario_payload()
+        payload["alternatives"] = [
+            {"id": "good", "name": "Good", "expected_value": 10, "volatility": 0},
+            {"id": "bad", "name": "Bad", "expected_value": 0, "volatility": 0},
+        ]
+        payload["agents"] = [{"id": "agent", "name": "Random", "strategy": "random"}]
+        summary = run_simulation(Scenario.from_dict(payload), iterations=1_000, seed=5).agents[0]
+        self.assertEqual(summary.expected_shortfall_05, 0)
+        self.assertGreater(summary.loss_probability, 0.4)
+
+    def test_result_serialization_exposes_assumptions_and_risk_metrics(self):
+        result = run_simulation(self.scenario, iterations=15, seed=42).to_dict()
+        self.assertEqual(result["assumptions"]["tail_probability"], 0.05)
+        self.assertEqual(result["assumptions"]["alternative_distributions"]["safe"], "normal")
+        self.assertIn("expected_shortfall_05", result["agents"][0])
+        self.assertIn("sortino_ratio", result["agents"][0])
 
 
 if __name__ == "__main__":

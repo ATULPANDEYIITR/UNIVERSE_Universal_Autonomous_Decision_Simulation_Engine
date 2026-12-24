@@ -1,4 +1,4 @@
-"""Small, dependency-free local HTTP API for the UNIVERSE dashboard."""
+"""Dependency-free local HTTP API for the UNIVERSE dashboard and scenario tools."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .models import Scenario, ScenarioValidationError
 LOGGER = logging.getLogger("universe.http")
 MAX_BODY_BYTES = 1_048_576
 WEB_ROOT = Path(__file__).with_name("web")
+VERSION = "1.1.0"
 
 
 class UniverseHTTPServer(ThreadingHTTPServer):
@@ -74,51 +75,125 @@ class UniverseRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
         path = urlsplit(self.path).path
         if path == "/api/health":
-            self._json(HTTPStatus.OK, {"status": "ok", "service": "UNIVERSE", "version": "1.0.0"})
+            self._json(
+                HTTPStatus.OK,
+                {"status": "ok", "service": "UNIVERSE", "version": VERSION},
+            )
             return
         self._static(path)
 
-    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if urlsplit(self.path).path != "/api/simulate":
-            self._json(HTTPStatus.NOT_FOUND, {"error": "Endpoint not found."})
-            return
+    def _read_json(self) -> dict[str, object] | None:
         raw_length = self.headers.get("Content-Length")
         try:
             length = int(raw_length or "")
         except ValueError:
-            self._json(HTTPStatus.LENGTH_REQUIRED, {"error": "A valid Content-Length header is required."})
-            return
+            self._json(
+                HTTPStatus.LENGTH_REQUIRED,
+                {"error": "A valid Content-Length header is required."},
+            )
+            return None
         if length <= 0:
             self._json(HTTPStatus.BAD_REQUEST, {"error": "Request body cannot be empty."})
-            return
+            return None
         if length > MAX_BODY_BYTES:
-            self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "Request body exceeds 1 MiB."})
-            return
+            self._json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": "Request body exceeds 1 MiB."},
+            )
+            return None
         try:
             raw_body = self.rfile.read(length)
             if len(raw_body) != length:
-                raise ValueError("Request body ended before Content-Length bytes were received.")
+                self._json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "Request body ended before Content-Length bytes were received."},
+                )
+                return None
             payload = json.loads(raw_body.decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ValueError("Request body must be a JSON object.")
-            unknown = sorted(set(payload) - {"scenario", "iterations", "seed"})
-            if unknown:
-                raise ValueError(f"Unexpected request field(s): {', '.join(unknown)}.")
-            if "scenario" not in payload:
-                raise ValueError("'scenario' is required.")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._json(
+                HTTPStatus.BAD_REQUEST,
+                {"error": "Request body must contain valid UTF-8 JSON."},
+            )
+            return None
+        if not isinstance(payload, dict):
+            self._json(HTTPStatus.BAD_REQUEST, {"error": "Request body must be a JSON object."})
+            return None
+        return payload
+
+    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+        path = urlsplit(self.path).path
+        if path not in {"/api/simulate", "/api/validate"}:
+            self._json(HTTPStatus.NOT_FOUND, {"error": "Endpoint not found."})
+            return
+
+        payload = self._read_json()
+        if payload is None:
+            return
+        allowed = {"scenario"} if path == "/api/validate" else {"scenario", "iterations", "seed"}
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            self._json(
+                HTTPStatus.UNPROCESSABLE_ENTITY,
+                {"error": f"Unexpected request field(s): {', '.join(unknown)}."},
+            )
+            return
+        if "scenario" not in payload:
+            self._json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": "'scenario' is required."})
+            return
+
+        try:
             scenario = Scenario.from_dict(payload["scenario"])
+            if path == "/api/validate":
+                normalized = {
+                    "name": scenario.name,
+                    "description": scenario.description,
+                    "loss_threshold": scenario.loss_threshold,
+                    "alternatives": [
+                        {
+                            "id": item.id,
+                            "name": item.name,
+                            "expected_value": item.expected_value,
+                            "volatility": item.volatility,
+                            "distribution": item.distribution,
+                        }
+                        for item in scenario.alternatives
+                    ],
+                    "agents": [
+                        {
+                            "id": item.id,
+                            "name": item.name,
+                            "strategy": item.strategy,
+                            "risk_factor": item.risk_factor,
+                        }
+                        for item in scenario.agents
+                    ],
+                }
+                self._json(
+                    HTTPStatus.OK,
+                    {
+                        "valid": True,
+                        "scenario": normalized,
+                        "summary": {
+                            "alternatives": len(scenario.alternatives),
+                            "agents": len(scenario.agents),
+                        },
+                    },
+                )
+                return
+
             iterations = payload.get("iterations", 1_000)
             seed = payload.get("seed", 42)
             result = run_simulation(scenario, iterations=iterations, seed=seed)
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self._json(HTTPStatus.BAD_REQUEST, {"error": "Request body must contain valid UTF-8 JSON."})
-            return
         except (ScenarioValidationError, ValueError) as error:
             self._json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(error)})
             return
         except Exception:
             LOGGER.exception("Unexpected simulation failure")
-            self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Simulation failed unexpectedly."})
+            self._json(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"error": "Simulation failed unexpectedly."},
+            )
             return
         self._json(HTTPStatus.OK, {"result": result.to_dict()})
 

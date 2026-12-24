@@ -13,6 +13,8 @@
 
 namespace {
 
+constexpr double kNormalCvar95Multiplier = 2.0627128075074257;
+
 struct Alternative {
     std::string name;
     double expected_value;
@@ -55,6 +57,7 @@ const std::vector<Agent>& agents() {
         {"Risk-controlled planner", "risk_averse", 1.0},
         {"Opportunity seeker", "risk_seeking", 0.55},
         {"Downside-aware planner", "lower_confidence", 1.0},
+        {"CVaR-robust planner", "cvar_robust", 1.0},
         {"Random benchmark", "random", 0.0},
     };
     return values;
@@ -67,6 +70,10 @@ double policy_score(const Agent& agent, const Alternative& option) {
     }
     if (agent.strategy == "risk_seeking") {
         return option.expected_value + agent.risk_factor * option.volatility;
+    }
+    if (agent.strategy == "cvar_robust") {
+        return option.expected_value -
+            agent.risk_factor * kNormalCvar95Multiplier * option.volatility;
     }
     return option.expected_value - 1.645 * agent.risk_factor * option.volatility;
 }
@@ -173,14 +180,14 @@ Integer parse_integer(std::string_view value, const std::string& label) {
 }
 
 void print_usage(const char* executable) {
-    std::cout << "UNIVERSE native decision simulator\n\n"
-              << "Usage: " << executable << " [--iterations N] [--seed N]\n"
-              << "       " << executable << " --self-test\n"
-              << "       " << executable << " --help\n\n"
-              << "Options:\n"
-              << "  --iterations N  Number of Monte Carlo runs (1..1000000, default 10000)\n"
-              << "  --seed N        Unsigned 64-bit random seed (default 42)\n"
-              << "  --self-test     Run the native reproducibility smoke test\n";
+    std::cout << "UNIVERSE native decision simulator\\n\\n"
+              << "Usage: " << executable << " [--iterations N] [--seed N]\\n"
+              << "       " << executable << " --self-test\\n"
+              << "       " << executable << " --help\\n\\n"
+              << "Options:\\n"
+              << "  --iterations N  Number of Monte Carlo runs (1..1000000, default 10000)\\n"
+              << "  --seed N        Unsigned 64-bit random seed (default 42)\\n"
+              << "  --self-test     Run the native reproducibility smoke test\\n";
 }
 
 int self_test() {
@@ -195,7 +202,7 @@ int self_test() {
             throw std::runtime_error("agent result changed for the same seed");
         }
     }
-    std::cout << "Native smoke test passed: fixed-seed results are reproducible.\n";
+    std::cout << "Native smoke test passed: fixed-seed results are reproducible.\\n";
     return 0;
 }
 
@@ -237,26 +244,26 @@ int main(int argc, char* argv[]) {
         if (self_test_requested) return self_test();
 
         const auto result = simulate(seed, iterations);
-        std::cout << "UNIVERSE | Native Monte Carlo Benchmark\n"
-                  << "Iterations: " << iterations << "  |  Seed: " << seed << "\n"
+        std::cout << "UNIVERSE | Native Monte Carlo Benchmark\\n"
+                  << "Iterations: " << iterations << "  |  Seed: " << seed << "\\n"
                   << "Mean oracle reward: " << std::fixed << std::setprecision(3)
-                  << result.oracle_average << "\n\n"
+                  << result.oracle_average << "\\n\\n"
                   << std::left << std::setw(28) << "AGENT"
                   << std::setw(19) << "STRATEGY"
                   << std::right << std::setw(13) << "MEAN REWARD"
                   << std::setw(13) << "AVG REGRET"
-                  << std::setw(12) << "OPTIMAL" << '\n'
-                  << std::string(85, '-') << '\n';
+                  << std::setw(12) << "OPTIMAL" << '\\n'
+                  << std::string(85, '-') << '\\n';
         for (const auto& agent : result.agents) {
             std::cout << std::left << std::setw(28) << agent.name
                       << std::setw(19) << agent.strategy
                       << std::right << std::setw(13) << agent.average_reward
                       << std::setw(13) << agent.average_regret
-                      << std::setw(11) << agent.optimal_rate * 100.0 << "%\n";
+                      << std::setw(11) << agent.optimal_rate * 100.0 << "%\\n";
         }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "error: " << error.what() << '\n';
+        std::cerr << "error: " << error.what() << '\\n';
         return 2;
     }
 }
