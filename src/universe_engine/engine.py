@@ -166,6 +166,20 @@ def _quantile(sorted_values: list[float], probability: float) -> float:
     fraction = position - lower
     return sorted_values[lower] + fraction * (sorted_values[upper] - sorted_values[lower])
 
+def _empirical_expected_shortfall(sorted_values: list[float], probability: float) -> float:
+    """Average the lowest probability mass, weighting a fractional boundary sample."""
+    if not sorted_values:
+        raise ValueError("Expected shortfall requires at least one observation.")
+    if not 0 < probability <= 1:
+        raise ValueError("Tail probability must be in (0, 1].")
+    tail_mass = max(1.0, len(sorted_values) * probability)
+    full_count = math.floor(tail_mass)
+    fractional_weight = tail_mass - full_count
+    total = math.fsum(sorted_values[:full_count])
+    if fractional_weight and full_count < len(sorted_values):
+        total += fractional_weight * sorted_values[full_count]
+    return total / tail_mass
+
 
 def _choose(agent: Agent, alternatives: tuple[Alternative, ...], rng: random.Random) -> int:
     if agent.strategy == "random":
@@ -230,7 +244,6 @@ def run_simulation(scenario: Scenario, iterations: int = 1_000, seed: int = 42) 
             decisions[index][choice] += 1
 
     summaries: list[AgentSummary] = []
-    tail_count = max(1, math.ceil(iterations * TAIL_PROBABILITY))
     for index, agent in enumerate(scenario.agents):
         deviation = math.sqrt(max(0.0, m2[index] / iterations))
         margin = 1.96 * deviation / math.sqrt(iterations)
@@ -241,7 +254,7 @@ def run_simulation(scenario: Scenario, iterations: int = 1_000, seed: int = 42) 
             if downside_deviation > 0
             else None
         )
-        lower_tail_mean = math.fsum(ordered[:tail_count]) / tail_count
+        lower_tail_mean = _empirical_expected_shortfall(ordered, TAIL_PROBABILITY)
         summaries.append(
             AgentSummary(
                 agent_id=agent.id,

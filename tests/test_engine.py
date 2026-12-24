@@ -253,6 +253,16 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(summary.expected_shortfall_05, 0)
         self.assertGreater(summary.loss_probability, 0.4)
 
+
+    def test_empirical_shortfall_weights_partial_tail_sample(self):
+        from universe_engine.engine import _empirical_expected_shortfall
+
+        self.assertAlmostEqual(
+            _empirical_expected_shortfall([1.0, 2.0, 3.0, 4.0], 0.375),
+            (1.0 + 0.5 * 2.0) / 1.5,
+        )
+        self.assertEqual(_empirical_expected_shortfall([1.0, 2.0, 3.0], 0.05), 1.0)
+
     def test_result_serialization_exposes_assumptions_and_risk_metrics(self):
         result = run_simulation(self.scenario, iterations=15, seed=42).to_dict()
         self.assertEqual(result["assumptions"]["tail_probability"], 0.05)
