@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "universe-decision-simulation-engine"
-version = "1.0.0"
+version = "1.1.0"
 description = "A reproducible Monte Carlo engine for comparing autonomous decision policies."
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Atul Pandey" }]
-keywords = ["simulation", "decision-science", "monte-carlo", "policy-evaluation"]
+keywords = ["simulation", "decision-science", "monte-carlo", "policy-evaluation", "risk-analysis"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
