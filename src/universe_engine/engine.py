@@ -105,7 +105,9 @@ def _lower_tail_expected_reward(alternative: Alternative) -> float:
     if alternative.distribution == "uniform":
         return mean - math.sqrt(3.0) * deviation * (1.0 - TAIL_PROBABILITY)
     if alternative.distribution == "triangular":
-        penalty = math.sqrt(6.0) * (1.0 - (2.0 / 3.0) * math.sqrt(TAIL_PROBABILITY))
+        penalty = math.sqrt(6.0) * (
+            1.0 - (2.0 / 3.0) * math.sqrt(2.0 * TAIL_PROBABILITY)
+        )
         return mean - penalty * deviation
     if alternative.distribution == "lognormal":
         sigma_squared = math.log1p((deviation / mean) ** 2)

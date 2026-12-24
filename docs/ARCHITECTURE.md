@@ -30,7 +30,7 @@ Alternatives are sampled independently. The user-provided distribution is not in
 - cvar_robust: μ − λ(μ − ES₅%), where ES₅% is analytical lower 5% expected shortfall.
 - random: uniform random alternative.
 
-For a normal distribution, lower 5% ES is μ − 2.0627128σ. For a uniform distribution with matched moments it is μ − √3σ(1 − 0.05). For the symmetric triangular distribution it is μ − √6σ(1 − (2/3)√0.05). For a lognormal distribution, ES₅% = μ × Φ(z₀.₀₅ − s) / 0.05, where s is log-space standard deviation and z₀.₀₅ is the standard-normal 5th percentile. The CVaR score discounts expected value by λ times the gap between the mean and this analytical lower-tail expectation. These scores are model assumptions, not universal risk preferences.
+For a normal distribution, lower 5% ES is μ − 2.0627128σ. For a uniform distribution with matched moments it is μ − √3σ(1 − 0.05). For the symmetric triangular distribution it is μ − √6σ(1 − (2/3)√(2 × 0.05)). For a lognormal distribution, ES₅% = μ × Φ(z₀.₀₅ − s) / 0.05, where s is log-space standard deviation and z₀.₀₅ is the standard-normal 5th percentile. The CVaR score discounts expected value by λ times the gap between the mean and this analytical lower-tail expectation. These scores are model assumptions, not universal risk preferences.
 
 ## Simulation lifecycle
 

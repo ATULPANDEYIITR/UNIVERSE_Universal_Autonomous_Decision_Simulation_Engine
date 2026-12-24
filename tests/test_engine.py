@@ -214,6 +214,23 @@ class SimulationTests(unittest.TestCase):
         )
         self.assertAlmostEqual(_lower_tail_expected_reward(option), 10 - 2 * 2.0627128, places=5)
 
+
+    def test_cvar_score_for_triangular_distribution_uses_lower_tail_integral(self):
+        option = Alternative.from_dict(
+            {
+                "id": "triangle",
+                "name": "Triangle",
+                "expected_value": 10,
+                "volatility": 2,
+                "distribution": "triangular",
+            },
+            0,
+        )
+        expected_penalty = 2 * (6 ** 0.5) * (1 - (2 / 3) * (0.1 ** 0.5))
+        self.assertAlmostEqual(
+            _lower_tail_expected_reward(option), 10 - expected_penalty, places=10
+        )
+
     def test_tail_metrics_and_loss_threshold_are_consistent(self):
         payload = scenario_payload()
         payload["loss_threshold"] = 12.5
